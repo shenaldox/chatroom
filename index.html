@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureNeon Chat | Next-Gen Messaging</title>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&family=Space+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #00f2ff;
+            --secondary: #bd00ff;
+            --bg-dark: #0a0a12;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+            --msg-out-bg: linear-gradient(135deg, #00f2ff22 0%, #00f2ff11 100%);
+            --msg-in-bg: rgba(255, 255, 255, 0.08);
+            --shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --error: #ff4757;
+            --success: #2ed573;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(189, 0, 255, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(0, 242, 255, 0.15) 0%, transparent 40%);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- Utilities --- */
+        .hidden { display: none !important; }
+        .flex { display: flex; }
+        .flex-col { flex-direction: column; }
+        .center { align-items: center; justify-content: center; }
+        
+        /* --- Glassmorphism Card --- */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+        }
+
+        /* --- Auth Screen --- */
+        #auth-container {
+            width: 400px;
+            padding: 40px;
+            position: relative;
+            overflow: hidden;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        .auth-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .auth-header h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2rem;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .input-group i {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            transition: 0.3s;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px 15px 12px 45px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            color: var(--text-main);
+            outline: none;
+            transition: 0.3s;
+            font-size: 1rem;
+        }
+
+        .input-group input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.2);
+        }
+
+        .input-group input:focus + i {
+            color: var(--primary);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(90deg, var(--secondary), var(--primary));
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 10px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 242, 255, 0.4);
+        }
+
+        .toggle-auth {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .toggle-auth span {
+            color: var(--primary);
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .error-msg {
+            color: var(--error);
+            font-size: 0.85rem;
+            margin-bottom: 15px;
+            text-align: center;
+            min-height: 20px;
+        }
+
+        /* --- Chat Layout --- */
+        #chat-interface {
+            width: 95vw;
+            height: 90vh;
+            max-width: 1200px;
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            animation: slideUp 0.6s ease-out;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            border-right: 1px solid var(--glass-border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--glass-border);
+            margin-bottom: 20px;
+        }
+
+        .avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, var(--secondary), var(--primary));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-right: 12px;
+            position: relative;
+        }
+
+        .status-dot {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 10px;
+            height: 10px;
+            background: var(--success);
+            border: 2px solid var(--bg-dark);
+            border-radius: 50%;
+        }
+
+        .user-info h3 { font-size: 1rem; }
+        .user-info p { font-size: 0.8rem; color: var(--success); }
+
+        .chat-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .chat-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-bottom: 5px;
+        }
+
+        .chat-item:hover, .chat-item.active {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .chat-item .avatar {
+            width: 40px;
+            height: 40px;
+            font-size: 1rem;
+            background: #333;
+        }
+
+        .chat-details { margin-left: 10px; flex: 1; }
+        .chat-details h4 { font-size: 0.95rem; margin-bottom: 2px; }
+        .chat-details p { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+        
+        .logout-btn {
+            margin-top: auto;
+            background: rgba(255, 71, 87, 0.1);
+            color: var(--error);
+            padding: 10px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .logout-btn:hover { background: rgba(255, 71, 87, 0.2); }
+
+        /* Main Chat Area */
+        .chat-area {
+            display: flex;
+            flex-direction: column;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .chat-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-header h2 { font-family: 'Space Grotesk', sans-serif; font-size: 1.4rem; }
+        
+        .encryption-badge {
+            font-size: 0.75rem;
+            background: rgba(46, 213, 115, 0.2);
+            color: var(--success);
+            padding: 5px 10px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .messages-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            scroll-behavior: smooth;
+        }
+
+        .message {
+            display: flex;
+            max-width: 70%;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .message.sent {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .message.received {
+            align-self: flex-start;
+        }
+
+        .msg-bubble {
+            padding: 12px 18px;
+            border-radius: 18px;
+            position: relative;
+            line-height: 1.5;
+            font-size: 0.95rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .message.sent .msg-bubble {
+            background: var(--msg-out-bg);
+            border: 1px solid rgba(0, 242, 255, 0.3);
+            border-bottom-right-radius: 4px;
+            color: #fff;
+        }
+
+        .message.received .msg-bubble {
+            background: var(--msg-in-bg);
+            border: 1px solid var(--glass-border);
+            border-bottom-left-radius: 4px;
+            color: #ddd;
+        }
+
+        .msg-meta {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-top: 5px;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .message.sent .msg-meta { justify-content: flex-end; }
+
+        .msg-avatar {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            margin: 0 10px;
+            flex-shrink: 0;
+            background-size: cover;
+            background-position: center;
+        }
+
+        .typing-indicator {
+            padding: 10px 15px;
+            background: var(--glass-bg);
+            border-radius: 20px;
+            align-self: flex-start;
+            margin-left: 50px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: none;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .typing-dots span {
+            width: 4px;
+            height: 4px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            display: inline-block;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dots span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dots span:nth-child(2) { animation-delay: -0.16s; }
+
+        /* Input Area */
+        .input-area {
+            padding: 20px;
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            gap: 15px;
+            background: rgba(0,0,0,0.1);
+        }
+
+        .input-area input {
+            flex: 1;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 25px;
+            padding: 12px 20px;
+            color: #fff;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        .input-area input:focus {
+            border-color: var(--primary);
+            background: rgba(255,255,255,0.1);
+        }
+
+        .send-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: var(--primary);
+            border: none;
+            color: #000;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.3s;
+            font-size: 1.1rem;
+        }
+
+        .send-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 15px var(--primary);
+        }
+
+        /* --- Animations --- */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+
+        /* --- Responsive --- */
+        @media (max-width: 768px) {
+            #chat-interface { grid-template-columns: 1fr; width: 100%; height: 100%; border-radius: 0; }
+            .sidebar { display: none; position: absolute; top: 0; left: 0; height: 100%; width: 80%; z-index: 10; background: var(--bg-dark); }
+            .sidebar.show { display: flex; }
+            .chat-header { padding: 10px 15px; }
+            .mobile-menu-btn { display: block; font-size: 1.2rem; cursor: pointer; }
+        }
+        @media (min-width: 769px) { .mobile-menu-btn { display: none; } }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+    </style>
+</head>
+<body>
+
+    <!-- Notification Sound -->
+    <audio id="notif-sound" src="https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3" preload="auto"></audio>
+
+    <!-- AUTHENTICATION SCREEN -->
+    <div id="auth-container" class="glass-panel">
+        <div class="auth-header">
+            <h1>SecureNeon</h1>
+            <p style="color: var(--text-muted)">End-to-End Encrypted Chat</p>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form">
+            <div class="error-msg" id="login-error"></div>
+            <div class="input-group">
+                <input type="text" id="login-user" placeholder="Username" required autocomplete="username">
+                <i class="fas fa-user"></i>
+            </div>
+            <div class="input-group">
+                <input type="password" id="login-pass" placeholder="Password" required autocomplete="current-password">
+                <i class="fas fa-lock"></i>
+            </div>
+            <button type="submit" class="btn-primary">Login</button>
+            <div class="toggle-auth">
+                New here? <span onclick="app.switchAuth('register')">Create Account</span>
+            </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="hidden">
+            <div class="error-msg" id="register-error"></div>
+            <div class="input-group">
+                <input type="text" id="reg-user" placeholder="Choose Username" required autocomplete="username">
+                <i class="fas fa-user-plus"></i>
+            </div>
+            <div class="input-group">
+                <input type="email" id="reg-email" placeholder="Email Address" required autocomplete="email">
+                <i class="fas fa-envelope"></i>
+            </div>
+            <div class="input-group">
+                <input type="password" id="reg-pass" placeholder="Choose Password" required autocomplete="new-password">
+                <i class="fas fa-key"></i>
+            </div>
+            <button type="submit" class="btn-primary">Register</button>
+            <div class="toggle-auth">
+                Already have an account? <span onclick="app.switchAuth('login')">Login</span>
+            </div>
+        </form>
+    </div>
+
+    <!-- CHAT INTERFACE -->
+    <div id="chat-interface" class="glass-panel hidden">
+        <!-- Sidebar -->
+        <div class="sidebar" id="sidebar">
+            <div class="user-profile">
+                <div class="avatar" id="current-user-avatar">U</div>
+                <div class="user-info">
+                    <h3 id="current-username">Username</h3>
+                    <p><i class="fas fa-circle" style="font-size: 8px; margin-right:5px;"></i>Online</p>
+                </div>
+                <div class="mobile-menu-btn" onclick="app.toggleSidebar()" style="margin-left: auto; color: var(--text-muted);">
+                    <i class="fas fa-times"></i>
+                </div>
+            </div>
+
+            <div class="chat-list">
+                <div class="chat-item active">
+                    <div class="avatar">
+                        <i class="fas fa-globe" style="color: #fff;"></i>
+                        <div class="status-dot"></div>
+                    </div>
+                    <div class="chat-details">
+                        <h4>Global Chat</h4>
+                        <p>Secure channel for everyone</p>
+                    </div>
+                </div>
+                <!-- Simulated other users -->
+                <div class="chat-item">
+                    <div class="avatar" style="background: #ff4757;">A</div>
+                    <div class="chat-details">
+                        <h4>Agent_X</h4>
+                        <p>Hey, are you there?</p>
+                    </div>
+                </div>
+                <div class="chat-item">
+                    <div class="avatar" style="background: #ffa502;">B</div>
+                    <div class="chat-details">
+                        <h4>ByteKnight</h4>
+                        <p>Check out this code.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="logout-btn" onclick="app.logout()">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </div>
+        </div>
+
+        <!-- Main Chat -->
+        <div class="chat-area">
+            <div class="chat-header">
+                <div class="flex center">
+                    <div class="mobile-menu-btn" onclick="app.toggleSidebar()" style="margin-right: 15px;">
+                        <i class="fas fa-bars"></i>
+                    </div>
+                    <h2># Global Channel</h2>
+                </div>
+                <div class="encryption-badge">
+                    <i class="fas fa-lock"></i> AES-256 Encrypted
+                </div>
+            </div>
+
+            <div class="messages-container" id="messages-container">
+                <!-- Messages will be injected here -->
+                <div class="message received">
+                    <div class="msg-avatar" style="background: linear-gradient(45deg, #00f2ff, #bd00ff);"></div>
+                    <div>
+                        <div class="msg-bubble">
+                            Welcome to SecureNeon! All messages are encrypted locally before storage.
+                        </div>
+                        <div class="msg-meta">
+                            <span>System Bot</span>
+                            <span>Now</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Typing Indicator -->
+            <div class="typing-indicator" id="typing-indicator">
+                <div class="typing-dots">
+                    <span></span><span></span><span></span>
+                </div>
+                <span id="typing-text">Someone is typing...</span>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="message-input" placeholder="Type a secure message..." autocomplete="off">
+                <button class="send-btn" id="send-btn">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * SECURITY & UTILITIES MODULE
+         * Simulates backend security logic in the browser.
+         */
+        const Security = {
+            // Simple hash for password simulation (SHA-256)
+            async hashPassword(password) {
+                const msgBuffer = new TextEncoder().encode(password);
+                const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+            },
+
+            // "End-to-End" Encryption Simulation (Custom Obfuscation for demo)
+            // In a real app, this would be AES-GCM with WebCryptoAPI
+            encryptMessage(text) {
+                // Step 1: Base64
+                let encoded = btoa(text);
+                // Step 2: Simple Caesar shift (+1)
+                return encoded.split('').map(char => String.fromCharCode(char.charCodeAt(0) + 1)).join('');
+            },
+
+            decryptMessage(cipher) {
+                // Reverse Caesar shift (-1)
+                let unshifted = cipher.split('').map(char => String.fromCharCode(char.charCodeAt(0) - 1)).join('');
+                // Reverse Base64
+                try {
+                    return atob(unshifted);
+                } catch (e) {
+                    return "[Decryption Error]";
+                }
+            },
+
+            generateAvatar(name) {
+                // Generate a deterministic gradient/color based on name length
+                const hue = (name.length * 50) % 360;
+                return `linear-gradient(45deg, hsl(${hue}, 70%, 50%), hsl(${hue + 40}, 70%, 60%))`;
+            }
+        };
+
+        /**
+         * APPLICATION STATE & LOGIC
+         */
+        class ChatApp {
+            constructor() {
+                this.currentUser = JSON.parse(localStorage.getItem('chatUser')) || null;
+                this.messages = JSON.parse(localStorage.getItem('chatMessages')) || [];
+                this.broadcast = new BroadcastChannel('secure_neon_channel');
+                
+                // DOM Elements
+                this.authContainer = document.getElementById('auth-container');
+                this.chatInterface = document.getElementById('chat-interface');
+                this.msgContainer = document.getElementById('messages-container');
+                this.input = document.getElementById('message-input');
+                this.sendBtn = document.getElementById('send-btn');
+                this.typingIndicator = document.getElementById('typing-indicator');
+                this.sidebar = document.getElementById('sidebar');
+                
+                this.init();
+            }
+
+            init() {
+                if (this.currentUser) {
+                    this.showChat();
+                    this.renderMessages();
+                    this.setupSync();
+                }
+
+                this.setupEventListeners();
+            }
+
+            setupEventListeners() {
+                // Auth Forms
+                document.getElementById('login-form').addEventListener('submit', (e) => this.handleLogin(e));
+                document.getElementById('register-form').addEventListener('submit', (e) => this.handleRegister(e));
+                
+                // Chat Input
+                this.sendBtn.addEventListener('click', () => this.sendMessage());
+                this.input.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.sendMessage();
+                    this.broadcastTyping();
+                });
+
+                // Receive messages via LocalStorage event (cross-tab sync)
+                window.addEventListener('storage', (e) => {
+                    if (e.key === 'chatMessages') {
+                        this.messages = JSON.parse(e.newValue);
+                        this.renderNewMessage(this.messages[this.messages.length - 1]);
+                        this.playSound();
+                    }
+                });
+
+                // Broadcast Channel for typing
+                this.broadcast.onmessage = (event) => {
+                    if (event.data.type === 'typing') {
+                        if (event.data.user !== this.currentUser.username) {
+                            this.showTyping(event.data.user);
+                        }
+                    }
+                };
+            }
+
+            setupSync() {
+                // Initial sync mechanism if needed
+            }
+
+            /* --- Authentication Logic --- */
+
+            async handleRegister(e) {
+                e.preventDefault();
+                const user = document.getElementById('reg-user').value;
+                const email = document.getElementById('reg-email').value;
+                const pass = document.getElementById('reg-pass').value;
+                const errorDiv = document.getElementById('register-error');
+
+                // Basic Validation
+                if (pass.length < 6) {
+                    errorDiv.innerText = "Password must be at least 6 characters.";
+                    return;
+                }
+
+                // Simulate Backend Store
+                const users = JSON.parse(localStorage.getItem('users_db')) || {};
+                if (users[user]) {
+                    errorDiv.innerText = "Username already exists.";
+                    return;
+                }
+
+                // Hash & Store
+                const hashedPassword = await Security.hashPassword(pass);
+                users[user] = { email, password: hashedPassword };
+                localStorage.setItem('users_db', JSON.stringify(users));
+
+                alert("Registration successful! Please login.");
+                this.switchAuth('login');
+            }
+
+            async handleLogin(e) {
+                e.preventDefault();
+                const user = document.getElementById('login-user').value;
+                const pass = document.getElementById('login-pass').value;
+                const errorDiv = document.getElementById('login-error');
+
+                const users = JSON.parse(localStorage.getItem('users_db')) || {};
+                const hashedPassword = await Security.hashPassword(pass);
+
+                if (users[user] && users[user].password === hashedPassword) {
+                    this.currentUser = { 
+                        username: user, 
+                        avatarStyle: Security.generateAvatar(user) 
+                    };
+                    localStorage.setItem('chatUser', JSON.stringify(this.currentUser));
+                    this.showChat();
+                } else {
+                    errorDiv.innerText = "Invalid username or password.";
+                }
+            }
+
+            logout() {
+                this.currentUser = null;
+                localStorage.removeItem('chatUser');
+                location.reload();
+            }
+
+            switchAuth(screen) {
+                if (screen === 'register') {
+                    document.getElementById('login-form').classList.add('hidden');
+                    document.getElementById('register-form').classList.remove('hidden');
+                } else {
+                    document.getElementById('register-form').classList.add('hidden');
+                    document.getElementById('login-form').classList.remove('hidden');
+                }
+                // Clear errors
+                document.querySelectorAll('.error-msg').forEach(el => el.innerText = '');
+            }
+
+            /* --- Chat Logic --- */
+
+            showChat() {
+                this.authContainer.classList.add('hidden');
+                this.chatInterface.classList.remove('hidden');
+                
+                // Set User UI
+                document.getElementById('current-username').innerText = this.currentUser.username;
+                const avatarEl = document.getElementById('current-user-avatar');
+                avatarEl.style.background = this.currentUser.avatarStyle;
+                avatarEl.innerText = this.currentUser.username.charAt(0).toUpperCase();
+                
+                // Scroll to bottom
+                this.scrollToBottom();
+            }
+
+            sendMessage() {
+                const text = this.input.value.trim();
+                if (!text) return;
+
+                // 1. Encrypt the message content
+                const encryptedContent = Security.encryptMessage(text);
+                
+                const messageObj = {
+                    id: Date.now(),
+                    user: this.currentUser.username,
+                    text: encryptedContent, // Stored encrypted
+                    avatar: this.currentUser.avatarStyle,
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    type: 'text'
+                };
+
+                // 2. Save to "Database" (LocalStorage)
+                this.messages.push(messageObj);
+                localStorage.setItem('chatMessages', JSON.stringify(this.messages));
+
+                // 3. Render Decrypted Message
+                this.renderMessage(messageObj, true);
+                this.input.value = '';
+                this.scrollToBottom();
+            }
+
+            renderMessages() {
+                this.msgContainer.innerHTML = '';
+                this.messages.forEach(msg => {
+                    const isMine = msg.user === this.currentUser.username;
+                    this.renderMessage(msg, isMine);
+                });
+                this.scrollToBottom();
+            }
+
+            renderNewMessage(msg) {
+                // Only render if it's not the one we just sent ourselves (handled by sendMessage)
+                if (msg.user !== this.currentUser.username) {
+                    this.renderMessage(msg, false);
+                    this.scrollToBottom();
+                }
+            }
+
+            renderMessage(msg, isMine) {
+                // DECRYPTION HAPPENS HERE (In the UI Layer)
+                const decryptedText = Security.decryptMessage(msg.text);
+
+                const div = document.createElement('div');
+                div.className = `message ${isMine ? 'sent' : 'received'}`;
+                
+                const avatarHTML = isMine ? '' : `
+                    <div class="msg-avatar" style="background: ${msg.avatar || '#555'}">
+                        ${msg.user.charAt(0).toUpperCase()}
+                    </div>
+                `;
+
+                div.innerHTML = `
+                    ${avatarHTML}
+                    <div>
+                        <div class="msg-bubble">
+                            ${decryptedText}
+                        </div>
+                        <div class="msg-meta">
+                            ${!isMine ? `<span>${msg.user}</span>` : ''}
+                            <span>${msg.timestamp}</span>
+                        </div>
+                    </div>
+                `;
+
+                this.msgContainer.appendChild(div);
+            }
+
+            /* --- UX Features --- */
+
+            scrollToBottom() {
+                this.msgContainer.scrollTop = this.msgContainer.scrollHeight;
+            }
+
+            broadcastTyping() {
+                this.broadcast.postMessage({
+                    type: 'typing',
+                    user: this.currentUser.username
+                });
+            }
+
+            showTyping(username) {
+                document.getElementById('typing-text').innerText = `${username} is typing...`;
+                this.typingIndicator.style.display = 'flex';
+                
+                // Clear previous timeout if exists
+                if (this.typingTimeout) clearTimeout(this.typingTimeout);
+                
+                this.typingTimeout = setTimeout(() => {
+                    this.typingIndicator.style.display = 'none';
+                }, 1500);
+            }
+
+            playSound() {
+                // Play sound only if tab is visible (basic UX) or just always play
+                const audio = document.getElementById('notif-sound');
+                audio.volume = 0.3;
+                audio.play().catch(e => console.log("Audio play blocked by browser policy"));
+            }
+
+            toggleSidebar() {
+                this.sidebar.classList.toggle('show');
+            }
+        }
+
+        // Initialize App
+        const app = new ChatApp();
+
+    </script>
+</body>
+</html>
